@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | Flask Expense Tracker{% endblock %}
+
+{% block content %}
+<!-- Summary KPI Cards -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <p class="text-sm text-slate-400">Total Expenses</p>
+    <p class="text-3xl font-bold text-emerald-400 mt-1">Rs. {{ "%.2f"|format(total_expenses) }}</p>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <p class="text-sm text-slate-400">Total Transactions</p>
+    <p class="text-3xl font-bold text-slate-100 mt-1">{{ expense_count }}</p>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <p class="text-sm text-slate-400">Top Category</p>
+    <p class="text-3xl font-bold text-amber-400 mt-1">{{ top_category }}</p>
+  </div>
+</div>
+
+<!-- Add Expense Form & Filters -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+  <!-- Add Expense -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+    <h2 class="text-lg font-semibold mb-4">Add New Expense</h2>
+    <form action="{{ url_for('add_expense') }}" method="POST" class="space-y-4">
+      <div>
+        <label class="block text-sm text-slate-300 mb-1">Description</label>
+        <input type="text" name="description" required placeholder="e.g. Grocery shopping"
+          class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-100 focus:outline-none focus:border-emerald-500" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">Amount (Rs.)</label>
+          <input type="number" step="0.01" min="0.01" name="amount" required placeholder="250.00"
+            class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-100 focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">Date</label>
+          <input type="date" name="date" value="{{ today }}" required
+            class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-100 focus:outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm text-slate-300 mb-1">Category</label>
+        <select name="category" required
+          class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-100 focus:outline-none focus:border-emerald-500">
+          {% for cat in categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit"
+        class="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-white transition">
+        Add Expense
+      </button>
+    </form>
+  </div>
+
+  <!-- Charts -->
+  <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col">
+      <h2 class="text-lg font-semibold mb-4">Spending by Category</h2>
+      <div class="flex-1 flex items-center justify-center min-h-[220px]">
+        <canvas id="categoryChart"></canvas>
+      </div>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col">
+      <h2 class="text-lg font-semibold mb-4">Daily Spending Trend</h2>
+      <div class="flex-1 flex items-center justify-center min-h-[220px]">
+        <canvas id="dailyChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6">
+  <form method="GET" action="{{ url_for('index') }}" class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">Start Date</label>
+      <input type="date" name="start_date" value="{{ start_date }}"
+        class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-slate-100" />
+    </div>
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">End Date</label>
+      <input type="date" name="end_date" value="{{ end_date }}"
+        class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-slate-100" />
+    </div>
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">Category</label>
+      <select name="category"
+        class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-slate-100">
+        <option value="All">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="flex gap-2">
+      <button type="submit"
+        class="flex-1 py-2 px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm font-semibold text-white transition">
+        Filter
+      </button>
+      <a href="{{ url_for('index') }}"
+        class="py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-slate-200 border border-slate-700 text-center">
+        Reset
+      </a>
+    </div>
+    <div>
+      <a href="{{ url_for('export_csv', start_date=start_date, end_date=end_date, category=selected_category) }}"
+        class="block w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-emerald-400 border border-emerald-800 text-center font-medium">
+        Export CSV
+      </a>
+    </div>
+  </form>
+</div>
+
+<!-- Expense History Table -->
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+  <div class="px-6 py-4 border-b border-slate-800">
+    <h2 class="text-lg font-semibold">Expense History</h2>
+  </div>
+  {% if expenses %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-800/60 text-slate-300 uppercase text-xs">
+          <tr>
+            <th class="px-6 py-3">Date</th>
+            <th class="px-6 py-3">Description</th>
+            <th class="px-6 py-3">Category</th>
+            <th class="px-6 py-3 text-right">Amount</th>
+            <th class="px-6 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800">
+          {% for exp in expenses %}
+            <tr class="hover:bg-slate-800/40">
+              <td class="px-6 py-3 text-slate-300">{{ exp.date.strftime('%Y-%m-%d') }}</td>
+              <td class="px-6 py-3 font-medium text-slate-100">{{ exp.description }}</td>
+              <td class="px-6 py-3">
+                <span class="px-2.5 py-1 rounded-full text-xs bg-slate-800 text-slate-200 border border-slate-700">
+                  {{ exp.category }}
+                </span>
+              </td>
+              <td class="px-6 py-3 text-right font-semibold text-emerald-400">Rs. {{ "%.2f"|format(exp.amount) }}</td>
+              <td class="px-6 py-3 text-right space-x-2">
+                <a href="{{ url_for('edit_expense', expense_id=exp.id) }}"
+                  class="text-sky-400 hover:text-sky-300 text-xs font-medium">Edit</a>
+                <form action="{{ url_for('delete_expense', expense_id=exp.id) }}" method="POST" class="inline"
+                  onsubmit="return confirm('Delete this expense?');">
+                  <button type="submit" class="text-rose-400 hover:text-rose-300 text-xs font-medium">Delete</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="p-8 text-center text-slate-400 text-sm">
+      No expenses found. Add your first expense above!
+    </div>
+  {% endif %}
+</div>
+
+<script>
+  const catLabels = {{ cat_labels | tojson }};
+  const catValues = {{ cat_values | tojson }};
+  const dailyLabels = {{ daily_labels | tojson }};
+  const dailyValues = {{ daily_values | tojson }};
+
+  new Chart(document.getElementById('categoryChart'), {
+    type: 'doughnut',
+    data: {
+      labels: catLabels.length ? catLabels : ['No Data'],
+      datasets: [{
+        data: catValues.length ? catValues : [1],
+        backgroundColor: catValues.length
+          ? ['#10b981', '#38bdf8', '#f59e0b', '#f43f5e', '#a855f7', '#ec4899', '#64748b']
+          : ['#334155'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#cbd5e1' } }
+      }
+    }
+  });
+
+  new Chart(document.getElementById('dailyChart'), {
+    type: 'bar',
+    data: {
+      labels: dailyLabels,
+      datasets: [{
+        label: 'Daily Spend (Rs.)',
+        data: dailyValues,
+        backgroundColor: '#10b981',
+        borderRadius: 6
+      }]
+    },
+    options: {
+      scales: {
+        x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+        y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }
+      },
+      plugins: {
+        legend: { labels: { color: '#cbd5e1' } }
+      }
+    }
+  });
+</script>
+{% endblock %}
