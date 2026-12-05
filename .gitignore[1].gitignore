@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+
+# SQLite / Flask instance
+instance/
+*.db
+*.sqlite3
+
+# Environment & IDE
+.env
+.flaskenv
+.vscode/
+.idea/
